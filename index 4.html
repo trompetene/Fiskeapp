@@ -372,44 +372,23 @@ const GUIDE={
  Laks:['#b0443c','Vanligvis juni–august. Sjekk om elva er åpen.','Flue, sluk eller wobbler, etter reglene for elva.'],
  Gjedde:['#3d6b2f','Mai–oktober.','Stor wobbler, jerkbait eller skjesluk.'],
  Abbor:['#8a4a12','Mai–september, og på isen om vinteren.','Liten spinner, jigg eller mark.']};
-const STEDER=[
- ['Saltstraumen',67.232,14.616,['Sei','Torsk']],
- ['Henningsvær, Lofoten',68.140,14.200,['Torsk','Sei','Hyse']],
- ['Sørøya',70.600,22.700,['Torsk','Hyse','Sei']],
- ['Varangerfjorden',70.070,29.900,['Torsk','Hyse']],
- ['Hitra',63.600,8.750,['Sei','Torsk','Hyse']],
- ['Stad',62.190,5.100,['Sei','Makrell']],
- ['Korsfjorden ved Bergen',60.200,5.150,['Sei','Makrell']],
- ['Karmøy',59.280,5.180,['Makrell','Sei']],
- ['Lindesnes',57.980,7.050,['Makrell','Sei']],
- ['Namsen',64.460,11.750,['Laks']],
- ['Gaula',63.170,10.300,['Laks','Ørret']],
- ['Orkla',63.200,9.770,['Laks']],
- ['Mjøsa',60.800,10.900,['Ørret','Abbor','Gjedde']],
- ['Randsfjorden',60.400,10.380,['Ørret','Gjedde','Abbor']],
- ['Øyeren',59.820,11.140,['Gjedde','Abbor']],
- ['Vansjø',59.420,10.830,['Gjedde','Abbor']],
- ['Femunden',62.150,11.920,['Ørret','Abbor','Gjedde']],
- ['Tyrifjorden',60.040,10.170,['Ørret','Abbor','Gjedde']]];
-const artslag=L.layerGroup().addTo(map);
+// Funnområder i hele Norge: registrerte observasjoner fra GBIF
+const LATIN={Torsk:['Gadus morhua',0],Sei:['Pollachius virens',60],Makrell:['Scomber scombrus',100],Hyse:['Melanogrammus aeglefinus',150],'Ørret':['Salmo trutta',-80],Laks:['Salmo salar',-130],Gjedde:['Esox lucius',-30],Abbor:['Perca fluviatilis',-105]};
+const artslag=L.layerGroup().addTo(map),nøkler={};
+const nøkkel=a=>nøkler[a]||(nøkler[a]=fetch('https://api.gbif.org/v1/species/match?name='+encodeURIComponent(LATIN[a][0])).then(r=>r.json()).then(j=>j.usageKey).catch(e=>{delete nøkler[a]}));
+let artnr=0;
 function tegnSteder(valgt){
-  artslag.clearLayers();
-  STEDER.forEach(([navn,lat,lng,arter])=>arter.forEach((a,i)=>{
-    if(valgt!=='Alle'&&a!==valgt)return;
-    const v=i*2*Math.PI/arter.length,r=arter.length>1?.014:0;
-    const midt=[lat+r*Math.sin(v),lng+r*Math.cos(v)/Math.cos(lat*Math.PI/180)];
-    const kant=Array.from({length:14},(_,k)=>{const w=k*Math.PI/7,d=.012*(1+.28*Math.sin(3*w+i));
-      return [midt[0]+d*Math.sin(w),midt[1]+d*Math.cos(w)/Math.cos(lat*Math.PI/180)]});
-    L.polygon(kant,{color:GUIDE[a][0],weight:2,fillOpacity:.45}).bindPopup(`<div class="artsinfo"><b>${navn}</b><h4>${a}</h4><p><b>Når:</b> ${GUIDE[a][1]}<br><b>Sluk/agn:</b> ${GUIDE[a][2]}</p><small>Omtrentlig område.</small></div>`).addTo(artslag);
-  }));
-  STEDER.forEach(([navn,lat,lng,arter])=>{
-    const treff=arter.filter(a=>valgt==='Alle'||a===valgt);if(!treff.length)return;
-    const tekst=treff[0]+(treff.length>1?' +'+(treff.length-1):'');
-    const merke=L.divIcon({className:'',iconSize:[0,0],html:`<div class="artsmerke" style="background:${GUIDE[treff[0]][0]}">${tekst}</div>`});
-    const info=treff.map(a=>`<h4 style="color:${GUIDE[a][0]}">${a}</h4><p><b>Når:</b> ${GUIDE[a][1]}<br><b>Sluk/agn:</b> ${GUIDE[a][2]}</p>`).join('');
-    L.marker([lat,lng],{icon:merke,title:navn+': '+treff.join(', ')}).bindPopup(`<div class="artsinfo"><b>${navn}</b>${info}<small>Omtrentlig område. Sjekk fiskeregler og fiskekort før du fisker.</small></div>`,{maxHeight:260}).on('click',()=>map.setView([lat,lng],Math.max(map.getZoom(),12))).addTo(artslag);
+  const nr=++artnr;artslag.clearLayers();map.closePopup();
+  (valgt==='Alle'?Object.keys(LATIN):LATIN[valgt]?[valgt]:[]).forEach(async a=>{
+    const k=await nøkkel(a);if(!k||nr!==artnr)return;
+    const lag=L.tileLayer(`https://api.gbif.org/v2/map/occurrence/density/{z}/{x}/{y}@1x.png?srs=EPSG:3857&taxonKey=${k}&country=NO&bin=hex&hexPerTile=60&style=green.poly`,{opacity:.75,maxZoom:18,attribution:'Funn: GBIF.org'}).addTo(artslag);
+    lag.getContainer().style.filter=`hue-rotate(${LATIN[a][1]}deg) saturate(1.6)`;
   });
 }
+map.on('click',e=>{
+  const g=GUIDE[valgt];
+  L.popup({maxHeight:260}).setLatLng(e.latlng).setContent(g?`<div class="artsinfo"><h4>${valgt}</h4><p><b>Når:</b> ${g[1]}<br><b>Sluk/agn:</b> ${g[2]}</p></div>`:'Velg en art øverst for å se sesong og sluk/agn.').openOn(map);
+});
 tegnSteder('Alle');
 
 function vis(v){
