@@ -1,0 +1,701 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Fiskekart</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@700&display=swap">
+<style>
+:root{color-scheme:light;--bg:#eef3f4;--card:#fff;--ink:#0d2b3a;--mute:#557080;--line:#c9d8dd;--sea:#0b5563;--lure:#ff5a1f}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#081a23;--card:#102a36;--ink:#e6f1f3;--mute:#93b0bb;--line:#24485a;--sea:#06333d}}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif}
+header{background:var(--sea);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 16px 10px}
+h1,h2,.big{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700}
+h1{font-size:30px}
+main{flex:1;position:relative;min-height:0}
+.view{position:absolute;inset:0;overflow:auto;padding:16px;display:none}
+.view.on{display:block}
+#kart{padding:0}
+#map{height:100%}
+#sikte{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px;border:2px solid var(--lure);border-radius:50%;z-index:500;pointer-events:none}
+.flyt{position:absolute;z-index:600;bottom:28px;left:12px;right:12px;display:flex;gap:8px}
+button,.knapp{font:600 16px Barlow,system-ui,sans-serif;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:12px 14px;border-radius:8px;cursor:pointer}
+.hoved{background:var(--lure);border-color:var(--lure);color:#1c0a02;flex:1}
+nav{display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;border-radius:0;border-top:4px solid transparent}
+nav button.on{border-top-color:var(--lure)}
+.fangst{display:flex;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.big{font-size:44px;line-height:1.1}
+p.mute,small{color:var(--mute)}
+h2{margin:8px 0;font-size:24px}
+dialog{border:0;border-radius:12px;padding:18px;width:min(92vw,400px);background:var(--card);color:var(--ink)}
+dialog::backdrop{background:rgba(0,20,30,.6)}
+label{display:block;margin:8px 0;font-weight:600}
+input,textarea{width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.rad{display:flex;gap:8px;margin-top:12px}
+#filter{position:absolute;z-index:600;top:10px;left:10px;right:64px;display:flex;gap:6px;overflow-x:auto}
+#filter button{padding:6px 12px;border-radius:20px;white-space:nowrap}
+#filter .on{background:var(--sea);color:#fff}
+#vaer{position:absolute;z-index:600;bottom:92px;left:12px}
+img.foto,.leaflet-popup img{width:100%;border-radius:8px;margin-top:6px}
+.dupp{width:18px;height:18px;border-radius:50%;border:2px solid #0d2b3a;background:linear-gradient(var(--lure) 50%,#fff 50%)}
+header{background:linear-gradient(120deg,#062b3a,#0b5563 55%,#1c8a7d)}
+.view:not(#kart){color:#f2fafb;--mute:#d6ecef;--line:#ffffff33;padding-bottom:240px;text-shadow:0 1px 4px #000a}
+.view:not(#kart)>h2,.view:not(#kart)>p,.view:not(#kart)>.big{width:fit-content;max-width:100%;background:#04222eb3;border-radius:8px;padding:2px 10px;margin-bottom:6px}
+#sjo{position:absolute;inset:0;width:100%;height:100%;display:none}
+.view .fangst{background:#04222ecc;border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px}
+.view:not(#kart) button,.view .knapp{color:var(--ink)}
+.flyt{flex-wrap:wrap}
+#skann{width:100vw;max-width:100vw;height:100%;max-height:100%;border-radius:0;padding:0;background:#04141c;color:#fff}
+#skann[open]{display:grid;place-items:center;overflow:hidden}
+#ramme{position:relative;width:min(88vw,420px)}
+#ramme img{display:block;width:100%;max-height:70vh;object-fit:contain}
+#strek{position:absolute;left:0;right:0;height:3px;background:#5dffd0;box-shadow:0 0 18px 6px #5dffd088;animation:skann .9s ease-in-out infinite alternate}
+@keyframes skann{from{top:0}to{top:100%}}
+#rakett{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#gratulerer{position:absolute;bottom:14%;left:0;right:0;text-align:center;font:700 52px "Barlow Condensed",sans-serif;color:#ffd34d;text-shadow:0 2px 10px #000}
+#skann [hidden]{display:none}
+.venn{display:flex;gap:8px;align-items:center;margin:6px 0}.venn span{flex:1}.venn a{text-decoration:none}
+nav button{padding:12px 2px;font-size:15px;white-space:nowrap}
+#skannknapp{display:block;width:180px;height:180px;margin:28px auto;border-radius:50%;border:6px solid #fff;background:var(--lure);font-size:24px;box-shadow:0 0 0 12px #ffffff40,0 12px 30px #0008}
+.view:not(#kart) #skannknapp{color:#1c0a02;text-shadow:none}
+.leaflet-tile-pane{filter:saturate(1.15) contrast(1.05)}
+#map.leaflet-container{background:linear-gradient(160deg,#1c6e7d,#0b4659 55%,#062b3a)}
+#kart::after{content:"";position:absolute;inset:0;z-index:450;pointer-events:none;box-shadow:inset 0 0 60px #062b3a66}
+.naal{display:grid;place-items:center;width:38px;height:38px;border-radius:50% 50% 50% 0;rotate:-45deg;background:linear-gradient(135deg,#ff8a3d,#ff4d1f);border:2px solid #fff;box-shadow:0 4px 10px #0007}
+.naal svg{rotate:45deg}
+#sikte{border:3px solid #fff;background:radial-gradient(var(--lure) 28%,transparent 32%);box-shadow:0 0 0 2px var(--lure);animation:puls 1.8s ease-out infinite}
+@keyframes puls{50%{box-shadow:0 0 0 2px var(--lure),0 0 0 14px #ff5a1f22}}
+.flyt button,#vaer,#filter button{border:1px solid #ffffff55;border-radius:30px;background:linear-gradient(135deg,#0b5563,#062b3a);color:#fff;box-shadow:0 6px 16px #0006}
+.flyt .hoved,#filter .on{background:linear-gradient(135deg,#ff8a3d,#ff4d1f);color:#1c0a02}
+.leaflet-control-layers,.leaflet-bar{border:0!important;border-radius:14px!important;overflow:hidden;box-shadow:0 6px 16px #0005!important}
+.leaflet-popup-content-wrapper{border-radius:16px;border-top:5px solid var(--lure)}
+@media(prefers-reduced-motion:reduce){#sikte{animation:none}}
+#kart{inset:10px 10px 90px;overflow:hidden;border:3px solid #fff;border-radius:20px;box-shadow:0 10px 30px #0008;isolation:isolate}
+.hoppfisk{position:fixed;left:0;top:0;width:54px;height:32px;pointer-events:none;z-index:1000;filter:drop-shadow(0 3px 4px #0008)}
+.drape{position:fixed;width:6px;height:6px;border-radius:50%;background:#8fd8ee;pointer-events:none;z-index:1000}
+nav button{font-size:13px}
+.historier{display:flex;gap:10px;overflow-x:auto;padding:4px 0 12px}
+.view:not(#kart) .historie{flex:none;width:68px;height:68px;padding:0;border-radius:50%;border:3px solid var(--lure);overflow:hidden}
+.historie img{width:100%;height:100%;object-fit:cover}
+.innlegg{background:#04222ee6;border-radius:14px;padding:12px;margin-bottom:12px}
+#framdrift{height:4px;background:var(--lure);margin-bottom:10px;transform-origin:left}
+nav button{font-size:12px;padding:8px 0}
+nav svg{display:block;width:22px;height:22px;margin:0 auto 2px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;pointer-events:none}
+nav button.on{color:var(--lure)}
+#dybde{position:absolute;z-index:600;right:12px;bottom:92px;padding:10px 14px;border-radius:30px;background:#062b3ae6;color:#fff;font-weight:600}
+.view .historie{background:#04222e;font-size:28px;box-shadow:0 0 0 3px #ffd34d}
+.innlegg{padding:8px;max-width:460px;margin-inline:auto}
+.scene{position:relative;height:min(62vh,520px);display:grid;place-items:center;overflow:hidden;border-radius:12px;background:linear-gradient(#0b5563,#04141c);touch-action:manipulation}
+.scene img.foto{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;margin:0}
+.stor{font-size:96px}
+.side{position:absolute;right:8px;bottom:12px;display:grid;gap:10px}
+.view .side button{width:52px;height:52px;padding:0;border-radius:50%;background:#000a;color:#fff;border:0}
+.view .side .likt{background:var(--lure)}
+.side small{display:block;color:#fff;font-size:11px}
+.under{position:absolute;left:0;right:0;bottom:0;padding:40px 72px 12px 12px;background:linear-gradient(transparent,#000d);overflow-wrap:anywhere}
+.brikke{display:inline-block;background:var(--lure);color:#1c0a02;text-shadow:none;border-radius:20px;padding:2px 10px;margin:4px 0;font-weight:600}
+.snakk{padding:8px 0}.snakk input{margin:6px 0}
+.art{background:#04222ee6;border-radius:16px;padding:12px;margin:0 auto 12px;max-width:460px}
+.artbilde{display:block;width:100%;background:radial-gradient(#cfeaf0,#5f9fb0);border-radius:12px;margin-bottom:6px}
+.beste{margin-top:8px;padding:10px 12px;border-left:4px solid var(--lure);background:#ffffff14;border-radius:8px}
+.beste b{font-size:20px}
+#stat.view{padding:0 0 200px}
+.topp{position:relative;height:300px;display:grid;place-items:center}
+.topp img,.topp span{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;-webkit-mask-image:linear-gradient(#000 45%,transparent);mask-image:linear-gradient(#000 45%,transparent)}
+.topp span{display:grid;place-items:center;font-size:110px;background:linear-gradient(#0b5563,#062b3a)}
+.topp h2{position:absolute;top:14px;left:16px;right:16px;font-size:36px;overflow-wrap:anywhere}
+.innhold{position:relative;margin-top:-60px;padding:0 16px}
+details{background:#04222ee6;border-radius:12px;padding:12px;margin-bottom:12px}summary{font-weight:600;cursor:pointer}
+.tall{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+.tall div{background:#04222ee6;border-radius:12px;padding:10px 4px;text-align:center;font-size:13px}
+.tall b{display:block;font-size:26px}.tall small{display:block;color:#ffd34d}
+.tall .låst{opacity:.55}
+.innhold h3{margin:8px 0}
+.galleri{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-bottom:12px}
+.galleri img.foto{aspect-ratio:1;object-fit:cover;margin:0}
+/* Appdesign */
+body{font-family:system-ui,-apple-system,Roboto,sans-serif}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#0a2533;padding-bottom:12px}
+h1{font:700 21px system-ui,-apple-system,sans-serif}
+h2,h3,.big{font-family:system-ui,-apple-system,sans-serif}
+h2{font-size:20px}
+#kreditt{color:#9fbcc8;font-size:11px;text-align:right}
+main{background:linear-gradient(#06192399,#061923e6),url("https://commons.wikimedia.org/wiki/Special:FilePath/Kystfiske%20R%C3%B8st%20Lofoten.jpg?width=1280") center/cover,#0a2533}
+#sjo{display:none!important}
+.view:not(#kart){background:none;text-shadow:none;padding-bottom:24px}
+#stat.view{padding:0 0 24px}
+#kart{inset:0;border:0;border-radius:0;box-shadow:none}
+#kart::after{display:none}
+.art,.innlegg,.view .fangst,.tall div,details,.beste{border-radius:10px;border:1px solid #ffffff1f}
+.art,.innlegg,.view .fangst,.tall div,details{background:#0c2b3bf2}
+button,.knapp{font:600 15px system-ui,-apple-system,sans-serif}
+.flyt button,#vaer,#filter button,#dybde{background:#fff;color:#0d2b3a;border:0;border-radius:10px;box-shadow:0 2px 8px #0004}
+.flyt .hoved,#filter .on{background:#e8500f;color:#fff}
+nav button.on{color:#e8500f;border-top-color:#e8500f}
+.art figure{margin:0 0 8px;text-align:center}
+.art figure img{display:block;width:100%;height:190px;object-fit:contain;background:#fff;border-radius:8px}
+figcaption a{color:#9fbcc8;font-size:11px}
+.artbilde{background:none}
+#hjelp{margin-left:auto;width:32px;height:32px;padding:0;border-radius:50%}
+#omvisning{margin:auto auto 90px}
+#omvisning::backdrop{background:rgba(0,20,30,.45)}
+#omhopp{width:100%;margin-top:8px;background:none;border:0}
+.artsmerke{display:inline-block;transform:translate(-50%,-50%);white-space:nowrap;color:#fff;font:600 12px system-ui,sans-serif;padding:4px 9px;border-radius:999px;border:2px solid #fff;box-shadow:0 2px 6px #0006}
+.artsinfo h4{margin:10px 0 2px}.artsinfo p{margin:0 0 4px}
+</style>
+</head>
+<body>
+<header><h1>Fiskekart</h1><button id="hjelp" aria-label="Vis omvisning">?</button><a id="kreditt" href="https://commons.wikimedia.org/wiki/File:Kystfiske_R%C3%B8st_Lofoten.jpg" target="_blank" rel="noopener">Foto: Einar Stamnes, CC BY 2.0</a></header>
+<main>
+  <canvas id="sjo" aria-hidden="true"></canvas>
+  <section id="kart" class="view on">
+    <div id="map"></div><div id="sikte"></div><div id="filter"></div><button id="vaer">Vær her</button><output id="dybde">Zoom inn for dybde</output>
+    <div class="flyt"><button id="meg">Finn meg</button><button id="ny" class="hoved">Logg fangst her</button></div>
+  </section>
+  <section id="skannside" class="view">
+    <h2>Skann fisken</h2><p>Ta et bilde av fangsten, så feirer vi den.</p>
+    <button id="skannknapp">Skann fisk</button>
+  </section>
+  <section id="logg" class="view"></section>
+  <section id="media" class="view"></section>
+  <section id="arter2" class="view"></section>
+  <section id="stat" class="view"></section>
+</main>
+<nav>
+  <button data-v="kart" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></svg>Kart</button>
+  <button data-v="skannside"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M4 12h16"/></svg>Skann</button>
+  <button data-v="arter2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l5 4c3-5 10-5 13 1-3 6-10 6-13 1l-5 4 2-5z"/></svg>Arter</button>
+  <button data-v="media"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM10 9l5 3-5 3z"/></svg>Media</button>
+  <button data-v="logg"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h4"/></svg>Logg</button>
+  <button data-v="stat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c1-8 15-8 16 0"/></svg>Min side</button>
+</nav>
+<input type="file" id="kamera" accept="image/*" capture="environment" hidden>
+<dialog id="skann" aria-label="Skanner fisk">
+  <div id="ramme"><img id="skannbilde" alt="Bildet som skannes"><div id="strek"></div></div>
+  <canvas id="rakett" aria-hidden="true"></canvas>
+  <div id="gratulerer" role="status" hidden>Gratulerer!</div>
+</dialog>
+<dialog id="del">
+  <h2>Send fangsten</h2>
+  <button id="delbilde" class="hoved" style="width:100%">Del med bilde</button>
+  <h2>Venner (SMS uten bilde)</h2>
+  <div id="venner"></div>
+  <form id="nyvenn"><label>Navn<input name="navn" required></label><label>Mobilnummer<input name="tlf" type="tel" required></label><button>Legg til venn</button></form>
+  <div class="rad"><button id="lukkdel">Lukk</button></div>
+</dialog>
+<dialog id="publiser">
+  <h2>Legg ut fangsten</h2>
+  <form method="dialog" id="pubskjema">
+    <label>Tekst<textarea name="tekst" rows="3" maxlength="200"></textarea></label>
+    <label><input type="checkbox" name="post" checked style="width:auto"> Innlegg</label>
+    <label><input type="checkbox" name="story" style="width:auto"> Story (24 timer)</label>
+    <div class="rad"><button class="hoved">Legg ut</button><button type="button" id="ikkeut">Ikke nå</button></div>
+  </form>
+</dialog>
+<dialog id="story"><div id="framdrift"></div><div id="storyinnhold"></div><button id="lukkstory">Lukk</button></dialog>
+<dialog id="omvisning" aria-labelledby="omtittel">
+  <small id="omsteg"></small><h2 id="omtittel"></h2><p id="omtekst"></p>
+  <div class="rad"><button id="omforrige">Tilbake</button><button id="omneste" class="hoved">Neste</button></div>
+  <button id="omhopp">Hopp over</button>
+</dialog>
+<dialog id="dlg">
+  <form method="dialog" id="skjema">
+    <h2>Ny fangst</h2>
+    <label>Art<input name="art" list="arter" required></label>
+    <datalist id="arter"><option>Torsk<option>Sei<option>Makrell<option>Ørret<option>Laks<option>Gjedde<option>Abbor<option>Hyse</datalist>
+    <label>Vekt (kg)<input name="vekt" type="number" step="0.01" min="0"></label>
+    <label>Lengde (cm)<input name="lengde" type="number" step="0.5" min="0"></label>
+    <label>Bilde<input name="foto" type="file" accept="image/*"></label>
+    <label>Agn og notater<textarea name="notat" rows="2"></textarea></label>
+    <div class="rad"><button class="hoved">Lagre fangst</button><button type="button" id="avbryt">Avbryt</button></div>
+  </form>
+</dialog>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const sjo=(()=>{
+  const c=document.getElementById('sjo'),g=c.getContext('2d'),bak=document.createElement('canvas'),b=bak.getContext('2d');
+  const rolig=matchMedia('(prefers-reduced-motion:reduce)');
+  let W=0,H=0,h=0,ramme=0,på=false,forrige=0,neste=0,fisker=[],ringer=[],dråper=[];
+  const tilf=(a,z)=>a+Math.random()*(z-a);
+  const grad=(x,y0,y1,farger)=>{const l=x.createLinearGradient(0,y0,0,y1);farger.forEach((f,i)=>l.addColorStop(i/(farger.length-1),f));return l};
+  // Fjellrygg med fraktal støy
+  function rygg(topp,ru){
+    let p=topp.map((y,i)=>[i/(topp.length-1)*W,h-y*h]);
+    for(let n=0;n<6;n++,ru*=.55)p=p.flatMap((a,i)=>{const z=p[i+1];return z?[a,[(a[0]+z[0])/2,Math.min(h,(a[1]+z[1])/2+tilf(-ru,ru))]]:[a]});
+    return p;
+  }
+  function fjell(p,farger,snø){
+    const form=new Path2D();form.moveTo(0,h);p.forEach(q=>form.lineTo(...q));form.lineTo(W,h);
+    const toppY=Math.min(...p.map(q=>q[1]));
+    b.fillStyle=grad(b,toppY,h,farger);b.fill(form);
+    if(!snø)return;
+    b.save();b.clip(form);b.strokeStyle='#eef4ff';
+    p.forEach(([x,y])=>{if(y<toppY+(h-toppY)*.45){b.globalAlpha=tilf(.15,.6);b.lineWidth=tilf(1,3);b.beginPath();b.moveTo(x,y);b.lineTo(x+tilf(-12,12),y+tilf(8,h*.09));b.stroke()}});
+    b.restore();
+  }
+  // Gran: stablede, ujevne grenlag
+  function gran(x,y,høy,farge){
+    b.fillStyle=farge;b.beginPath();b.moveTo(x,y-høy);
+    for(let i=1;i<=6;i++){const w=høy*.04*i*tilf(.8,1.25),yy=y-høy+høy*i/6;b.lineTo(x+w,yy);b.lineTo(x+w*.4,yy-høy*.05)}
+    for(let i=6;i>=1;i--){const w=høy*.04*i*tilf(.8,1.25),yy=y-høy+høy*i/6;b.lineTo(x-w*.4,yy-høy*.05);b.lineTo(x-w,yy)}
+    b.fill();
+  }
+  function sky(x,y,r){
+    for(let i=0;i<60;i++){
+      const px=x+tilf(-r,r),py=y+tilf(-r*.18,r*.14),pr=tilf(r*.12,r*.34)*(1-Math.abs(px-x)/r*.5);
+      const k=b.createRadialGradient(px,py-pr*.3,0,px,py,pr);
+      k.addColorStop(0,'rgba(255,255,255,.5)');k.addColorStop(.6,'rgba(240,246,252,.25)');k.addColorStop(1,'rgba(230,240,250,0)');
+      b.fillStyle=k;b.beginPath();b.arc(px,py,pr,0,7);b.fill();
+    }
+  }
+  function dis(a){b.fillStyle=grad(b,h*.6,h,['rgba(196,220,236,0)',`rgba(196,220,236,${a})`]);b.fillRect(0,h*.6,W,h*.4)}
+  function landskap(){
+    const d=devicePixelRatio||1;
+    W=c.clientWidth;H=c.clientHeight;h=H*.68;
+    for(const k of [c,bak]){k.width=W*d;k.height=H*d}
+    g.setTransform(d,0,0,d,0,0);b.setTransform(d,0,0,d,0,0);
+    b.fillStyle=grad(b,0,h,['#1f5f9e','#4f91c8','#97c3e3','#d3e7f1']);b.fillRect(0,0,W,h);
+    const sx=W*.78,sy=h*.14,glød=b.createRadialGradient(sx,sy,0,sx,sy,h*.35);
+    glød.addColorStop(0,'#fffffff2');glød.addColorStop(.08,'#fff8ddcc');glød.addColorStop(1,'#fff4cc00');
+    b.fillStyle=glød;b.fillRect(0,0,W,h);
+    sky(W*.2,h*.2,W*.24);sky(W*.62,h*.34,W*.18);sky(W*.95,h*.27,W*.16);
+    fjell(rygg([.2,.4,.25,.48,.28,.36,.22],h*.055),['#64809c','#9db8cd'],true);
+    dis(.6);
+    fjell(rygg([.3,.2,.11,.08,.17,.3,.2],h*.045),['#4a6a70','#5f7f7c']);
+    dis(.35);
+    const li=rygg([.14,.09,.03,.01,.02,.08,.15],h*.02);
+    fjell(li,['#3d5f45','#2c4a34']);
+    li.forEach(([x,y])=>{for(let i=0;i<4;i++){const yy=tilf(y,h);gran(x+tilf(-6,6),yy+3,tilf(9,22),['#1d3b2a','#264a32','#31573a','#16301f'][i])}});
+    b.fillStyle='#8b8a7c';for(let x=0;x<W;x+=7){b.beginPath();b.ellipse(x+tilf(-3,3),h,tilf(3,8),tilf(1.5,4),0,0,7);b.fill()}
+    // Speiling i smale striper som forskyves, så vannet ser urolig ut
+    for(let y=0;y<H-h;y+=2){
+      const t=y/(H-h),dx=Math.sin(y*.45)*t*6+tilf(-2,2)*(1+t*3),kilde=Math.max(0,h-y*1.4-3);
+      b.drawImage(bak,0,kilde*d,W*d,3*d,dx-8,h+y,W+16,2.5);
+    }
+    b.fillStyle=grad(b,h,H,['rgba(20,70,90,.25)','rgba(8,52,68,.6)','rgba(4,35,48,.92)']);b.fillRect(0,h,W,H-h);
+    for(let i=0;i<420;i++){const t=Math.random(),y=h+t*t*(H-h),l=3+t*30;b.fillStyle=Math.random()<.45?'#ffffff26':'#00223326';b.beginPath();b.ellipse(tilf(0,W),y,l,.5+t*1.3,0,0,7);b.fill()}
+  }
+  function plask(x,y,s){
+    ringer.push({x,y,s,t:0});
+    for(let i=0;i<12;i++)dråper.push({x,y,bunn:y,vx:tilf(-55,55)*s,vy:tilf(-150,-40)*s});
+  }
+  function hopp(){
+    const y=tilf(h+(H-h)*.2,H-25),s=.5+(y-h)/(H-h)*.8,r=Math.random()<.5?-1:1;
+    const x=tilf(W*.15,W*.85);
+    fisker.push({x,bunn:y,s,r,t:0,T:tilf(.9,1.3),lengde:tilf(60,120)*s,høyde:tilf(55,110)*s});
+    plask(x,y,s);
+  }
+  function fisk(f){
+    const u=f.t/f.T,x=f.x+f.r*f.lengde*u,y=f.bunn-4*f.høyde*u*(1-u);
+    g.save();g.beginPath();g.rect(0,0,W,f.bunn);g.clip();
+    g.translate(x,y);g.scale(f.r,1);g.rotate(Math.atan2(-4*f.høyde*(1-2*u),f.lengde));g.scale(f.s,f.s);
+    g.fillStyle='#2b4a52';
+    g.beginPath();g.moveTo(-20,0);g.lineTo(-36,-12);g.quadraticCurveTo(-30,0,-36,12);g.fill();
+    g.beginPath();g.moveTo(-6,-8);g.lineTo(2,-17);g.lineTo(11,-7);g.fill();
+    g.fillStyle=grad(g,-10,10,['#12303a','#5f8a86','#e8f1ee','#b9c9c4']);
+    g.beginPath();g.moveTo(28,0);g.bezierCurveTo(14,-13,-8,-11,-22,0);g.bezierCurveTo(-8,11,14,12,28,0);g.fill();
+    g.fillStyle='#0008';for(let i=0;i<9;i++){g.beginPath();g.arc(-12+i*3.5,-4-(i%2)*2,.9,0,7);g.fill()}
+    g.fillStyle='#fff';g.beginPath();g.arc(19,-2,2.4,0,7);g.fill();
+    g.fillStyle='#000';g.beginPath();g.arc(19.5,-2,1.3,0,7);g.fill();
+    g.restore();
+  }
+  function tegnAlt(dt){
+    g.drawImage(bak,0,0,W,H);
+    g.lineWidth=1.3;
+    ringer=ringer.filter(o=>(o.t+=dt)<1.6);
+    ringer.forEach(o=>{for(const k of [1,.6]){g.strokeStyle=`rgba(220,245,250,${(1-o.t/1.6)*.6})`;g.beginPath();g.ellipse(o.x,o.y,(5+o.t*45)*o.s*k,(1.5+o.t*10)*o.s*k,0,0,7);g.stroke()}});
+    fisker=fisker.filter(f=>{f.t+=dt;if(f.t<f.T){fisk(f);return true}plask(f.x+f.r*f.lengde,f.bunn,f.s)});
+    g.fillStyle='#e4f6fa';
+    dråper=dråper.filter(p=>{p.vy+=320*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;if(p.y>p.bunn)return false;g.fillRect(p.x,p.y,2,2);return true});
+  }
+  function løkke(nå){
+    const dt=Math.min(.05,(nå-forrige)/1000);forrige=nå;
+    if(nå>neste){hopp();neste=nå+tilf(900,2600)}
+    tegnAlt(dt);ramme=requestAnimationFrame(løkke);
+  }
+  function vis(ja){
+    på=ja;cancelAnimationFrame(ramme);c.style.display=ja?'block':'none';
+    if(!ja)return;
+    fisker=[];ringer=[];dråper=[];landskap();forrige=performance.now();neste=forrige+400;
+    rolig.matches?tegnAlt(0):ramme=requestAnimationFrame(løkke);
+  }
+  const på_nytt=()=>på&&vis(true);
+  addEventListener('resize',på_nytt);rolig.addEventListener('change',på_nytt);
+  return vis;
+})();
+</script>
+<script>
+const $=s=>document.querySelector(s);
+const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let fangster=[];
+try{fangster=JSON.parse(localStorage.getItem('fangster'))||[]}catch(e){}
+const bilde=f=>String(f.foto||'').startsWith('data:image/')?`<img class="foto" alt="Bilde av fangsten" src="${esc(f.foto)}">`:'';
+const lagre=()=>{try{localStorage.setItem('fangster',JSON.stringify(fangster))}catch(e){alert('Kunne ikke lagre på denne enheten. Ta en sikkerhetskopi.')}};
+
+const kv=l=>L.tileLayer(`https://cache.kartverket.no/v1/wmts/1.0.0/${l}/default/webmercator/{z}/{y}/{x}.png`,{maxZoom:18,attribution:'© Kartverket'});
+const topo=kv('topo');
+const satellitt=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:18,attribution:'Bilder: Esri, Maxar, Earthstar Geographics'});
+const map=L.map('map',{layers:[satellitt]}).setView([64.5,12],5);
+const emod=l=>L.tileLayer.wms('https://ows.emodnet-bathymetry.eu/wms',{layers:l,format:'image/png',transparent:true,opacity:.65,attribution:'Dybde: EMODnet'});
+const emodKurver=emod('emodnet:contours').addTo(map);
+L.control.layers({'Vanlig kart':topo,'Satellitt':satellitt,'Gråtone':kv('topograatone'),'Sjøkart':kv('sjokartraster')},{'Dybdefarger (sjø)':emod('emodnet:mean_multicolour'),'Dybdekurver (sjø)':emodKurver}).addTo(map);
+let dybdetid,dybdenr=0;
+function hentDybde(){
+  clearTimeout(dybdetid);const nr=++dybdenr,ut=document.getElementById('dybde');
+  if(map.getZoom()<9){ut.textContent='Zoom inn for dybde';return}
+  ut.textContent='Måler …';
+  dybdetid=setTimeout(async()=>{
+    const p=map.getCenter().wrap();let t='Ingen dybdedata her';
+    try{const r=await fetch(`https://rest.emodnet-bathymetry.eu/depth_sample?geom=POINT(${p.lng} ${p.lat})`);
+      const j=await r.json();if(Number.isFinite(j.avg))t=`Dybde ca. ${Math.round(Math.abs(j.avg))} m`}catch(x){}
+    if(nr===dybdenr)ut.textContent=t;
+  },600);
+}
+map.on('moveend',hentDybde);
+const lag=L.layerGroup().addTo(map);
+let varslet=false;
+[satellitt,topo].forEach(t=>t.on('tileerror',()=>{if(varslet)return;varslet=true;L.popup().setLatLng(map.getCenter()).setContent('Kartbildene ble ikke lastet. Sjekk nettet, eller velg et annet kartlag øverst til høyre.').openOn(map)}));
+const ikon=L.divIcon({className:'',html:'<div class="naal"><svg viewBox="0 0 24 24" width="22" height="22" fill="#fff"><path d="M3 7l5 3.5C10 8 13 7 15 7c4 0 6 3 7 5-1 2-3 5-7 5-2 0-5-1-7-3.5L3 17l1.5-5z"/><circle cx="17.5" cy="10.8" r="1.2" fill="#0b5563"/></svg></div>',iconSize:[38,38],iconAnchor:[19,44],popupAnchor:[0,-42]});
+
+
+// Artsmerker: kjente fiskeområder (omtrentlige posisjoner)
+const GUIDE={
+ Torsk:['#6b6428','Hele året, best februar–april (skrei i nord) og om høsten.','Pilk 100–300 g, shadjigg, eller sild og reke på bunnen.'],
+ Sei:['#1f5c5e','Mai–oktober.','Lett pilk, seifluer eller sluk i strømmen.'],
+ Makrell:['#0d6f8a','Juni–september.','Makrellhekle eller smal, blank sluk 15–40 g.'],
+ Hyse:['#5b586c','Hele året, ofte best høst og vinter.','Reke, skjell eller sildebiter på små kroker nær bunnen.'],
+ 'Ørret':['#a0621c','Mai–september.','Spinner, liten sluk, flue eller mark.'],
+ Laks:['#b0443c','Vanligvis juni–august. Sjekk om elva er åpen.','Flue, sluk eller wobbler, etter reglene for elva.'],
+ Gjedde:['#3d6b2f','Mai–oktober.','Stor wobbler, jerkbait eller skjesluk.'],
+ Abbor:['#8a4a12','Mai–september, og på isen om vinteren.','Liten spinner, jigg eller mark.']};
+const STEDER=[
+ ['Saltstraumen',67.232,14.616,['Sei','Torsk']],
+ ['Henningsvær, Lofoten',68.140,14.200,['Torsk','Sei','Hyse']],
+ ['Sørøya',70.600,22.700,['Torsk','Hyse','Sei']],
+ ['Varangerfjorden',70.070,29.900,['Torsk','Hyse']],
+ ['Hitra',63.600,8.750,['Sei','Torsk','Hyse']],
+ ['Stad',62.190,5.100,['Sei','Makrell']],
+ ['Korsfjorden ved Bergen',60.200,5.150,['Sei','Makrell']],
+ ['Karmøy',59.280,5.180,['Makrell','Sei']],
+ ['Lindesnes',57.980,7.050,['Makrell','Sei']],
+ ['Namsen',64.460,11.750,['Laks']],
+ ['Gaula',63.170,10.300,['Laks','Ørret']],
+ ['Orkla',63.200,9.770,['Laks']],
+ ['Mjøsa',60.800,10.900,['Ørret','Abbor','Gjedde']],
+ ['Randsfjorden',60.400,10.380,['Ørret','Gjedde','Abbor']],
+ ['Øyeren',59.820,11.140,['Gjedde','Abbor']],
+ ['Vansjø',59.420,10.830,['Gjedde','Abbor']],
+ ['Femunden',62.150,11.920,['Ørret','Abbor','Gjedde']],
+ ['Tyrifjorden',60.040,10.170,['Ørret','Abbor','Gjedde']]];
+const artslag=L.layerGroup().addTo(map);
+function tegnSteder(valgt){
+  artslag.clearLayers();
+  STEDER.forEach(([navn,lat,lng,arter])=>arter.forEach((a,i)=>{
+    if(valgt!=='Alle'&&a!==valgt)return;
+    const v=i*2*Math.PI/arter.length,r=arter.length>1?.014:0;
+    const midt=[lat+r*Math.sin(v),lng+r*Math.cos(v)/Math.cos(lat*Math.PI/180)];
+    const kant=Array.from({length:14},(_,k)=>{const w=k*Math.PI/7,d=.012*(1+.28*Math.sin(3*w+i));
+      return [midt[0]+d*Math.sin(w),midt[1]+d*Math.cos(w)/Math.cos(lat*Math.PI/180)]});
+    L.polygon(kant,{color:GUIDE[a][0],weight:2,fillOpacity:.45}).bindPopup(`<div class="artsinfo"><b>${navn}</b><h4>${a}</h4><p><b>Når:</b> ${GUIDE[a][1]}<br><b>Sluk/agn:</b> ${GUIDE[a][2]}</p><small>Omtrentlig område.</small></div>`).addTo(artslag);
+  }));
+  STEDER.forEach(([navn,lat,lng,arter])=>{
+    const treff=arter.filter(a=>valgt==='Alle'||a===valgt);if(!treff.length)return;
+    const tekst=treff[0]+(treff.length>1?' +'+(treff.length-1):'');
+    const merke=L.divIcon({className:'',iconSize:[0,0],html:`<div class="artsmerke" style="background:${GUIDE[treff[0]][0]}">${tekst}</div>`});
+    const info=treff.map(a=>`<h4 style="color:${GUIDE[a][0]}">${a}</h4><p><b>Når:</b> ${GUIDE[a][1]}<br><b>Sluk/agn:</b> ${GUIDE[a][2]}</p>`).join('');
+    L.marker([lat,lng],{icon:merke,title:navn+': '+treff.join(', ')}).bindPopup(`<div class="artsinfo"><b>${navn}</b>${info}<small>Omtrentlig område. Sjekk fiskeregler og fiskekort før du fisker.</small></div>`,{maxHeight:260}).on('click',()=>map.setView([lat,lng],Math.max(map.getZoom(),12))).addTo(artslag);
+  });
+}
+tegnSteder('Alle');
+
+function vis(v){
+  document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id===v));
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  if(v==='kart')map.invalidateSize();
+  
+}
+const INFO={Torsk:['Sjø','Pilk eller agn nær bunnen ved skjær og kanter.'],Sei:['Sjø','Pilk og fluer i strømrike sund.'],Makrell:['Sjø','Makrellhekle i de øvre vannlagene om sommeren.'],Hyse:['Sjø','Agn på bunnen over sand og skjellsand.'],'Ørret':['Ferskvann','Sluk, flue eller mark ved os og langs land.'],Laks:['Elv','Flue, sluk eller mark. Krever fiskekort og fiskeravgift.'],Gjedde:['Ferskvann','Stor wobbler langs sivkanter.'],Abbor:['Ferskvann','Spinner eller mark ved brygger og odder.']};
+// Egne tegninger av artene: rygg, side, buk, finner, høyde, mønster
+function tegnFisk(art){
+  const ARTER={
+    Torsk:['#5d5a32','#a89d63','#eee8cf','#7d7440',34],Sei:['#14302f','#47686a','#cfd9d8','#24403f',30],
+    Makrell:['#0d5a63','#9fc4c8','#f4f7f7','#4d777c',24],Hyse:['#4c4a58','#a9a9b4','#f1f1f3','#5f5d6c',33],
+    'Ørret':['#5a4a22','#c29a4b','#f3e3b0','#8a6a2c',31],Laks:['#27455c','#a9bfcc','#f5f7f8','#536d7f',30],
+    Gjedde:['#2f4a20','#6f8c3a','#e6e8b8','#a5692c',22],Abbor:['#394a1c','#a3a742','#f0e9a8','#e0521f',36]};
+  const [rygg,side,buk,finne,h]=ARTER[art],id='f'+art.charCodeAt(0)+art.length;
+  const kropp=`M284 ${62} C262 ${60-h} 170 ${58-h*1.15} 62 52 L62 68 C150 ${62+h*1.05} 250 ${62+h*.85} 284 66 Z`;
+  const prikk=(n,farge,r)=>Array.from({length:n},(_,i)=>`<circle cx="${80+(i*47)%160}" cy="${60-h*.6+(i*29)%(h*.95)}" r="${r}" fill="${farge}"/>`).join('');
+  const finn=d=>`<path d="${d}" fill="${finne}" stroke="#0006"/>`,topp=60-h*.75;
+  let finner=finn(art==='Ørret'||art==='Laks'?'M68 53L28 34Q40 60 28 86L68 68Z':'M68 53L24 28L42 60L24 92L68 68Z'),mønster='';
+  if(art==='Torsk'||art==='Sei'||art==='Hyse')finner+=finn(`M222 ${topp+4}L198 ${topp-22}L178 ${topp+2}Z`)+finn(`M170 ${topp+1}L140 ${topp-13}L122 ${topp+7}Z`)+finn(`M114 ${topp+9}L92 ${topp}L76 52Z`);
+  else if(art==='Gjedde')finner+=finn(`M112 ${topp+4}L76 ${topp-16}L74 52Z`)+finn(`M112 ${62+h*.6}L76 ${62+h+10}L74 68Z`);
+  else if(art==='Abbor')finner+=finn(`M222 ${topp}L210 ${topp-28}L196 ${topp-12}L184 ${topp-27}L170 ${topp-11}L156 ${topp-22}L146 ${topp+2}Z`)+finn(`M136 ${topp+3}L108 ${topp-14}L96 ${topp+10}Z`);
+  else finner+=finn(`M186 ${topp}L160 ${topp-22}L146 ${topp+2}Z`)+finn(`M100 ${topp+9}L88 ${topp}L84 ${topp+14}Z`);
+  finner+=finn(`M172 ${60+h*.75}L142 ${62+h+9}L140 ${60+h*.7}Z`);
+  if(art==='Torsk')mønster=prikk(42,'#4a4320aa',3);
+  if(art==='Makrell')mønster=Array.from({length:14},(_,i)=>`<path d="M${82+i*12} ${62-h}q10 8 0 14t4 16" fill="none" stroke="#062b33" stroke-width="3"/>`).join('');
+  if(art==='Ørret')mønster=prikk(40,'#3a1f10',2.6)+prikk(11,'#c8321e',2);
+  if(art==='Laks')mønster=Array.from({length:18},(_,i)=>`<circle cx="${90+(i*37)%150}" cy="${58-h*.6+(i*7)%(h*.45)}" r="1.8" fill="#14222c"/>`).join('');
+  if(art==='Gjedde')mønster=prikk(48,'#e8eca0cc',3.4);
+  if(art==='Abbor')mønster=Array.from({length:6},(_,i)=>`<path d="M${96+i*27} ${60-h}l8 0l-5 ${h*1.5}l-5 0z" fill="#1c2a0ecc"/>`).join('');
+  if(art==='Sei')mønster='<path d="M66 60Q160 56 236 56" fill="none" stroke="#eef6f5" stroke-width="2.5"/>';
+  if(art==='Hyse')mønster='<path d="M66 60Q160 48 236 50" fill="none" stroke="#14141c" stroke-width="2.5"/><ellipse cx="212" cy="58" rx="9" ry="7" fill="#14141c"/>';
+  return `<svg class="artbilde" viewBox="0 0 300 124" role="img" aria-label="Tegning av ${art.toLowerCase()}"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset=".12" stop-color="${rygg}"/><stop offset=".48" stop-color="${side}"/><stop offset=".85" stop-color="${buk}"/></linearGradient><clipPath id="${id}c"><path d="${kropp}"/></clipPath></defs>${finner}<path d="${kropp}" fill="url(#${id})" stroke="#0008"/><g clip-path="url(#${id}c)">${mønster}</g><path d="M234 ${62-h*.55}q-18 ${h*.55} 0 ${h*1.05}" fill="none" stroke="#0005" stroke-width="2"/>${finn(`M226 68Q200 ${66+h*.5} 196 ${62+h*.3}Q208 70 226 68Z`)}<circle cx="260" cy="55" r="5.5" fill="#f5e9b0"/><circle cx="261" cy="55" r="3" fill="#06121a"/><path d="M284 65l-22 4" stroke="#0009" stroke-width="1.8" fill="none"/>${art==='Torsk'?'<path d="M270 72q0 10-6 14" stroke="#7d7440" stroke-width="2.5" fill="none"/>':''}</svg>`;
+}
+let valgt='Alle';
+
+let profil={};
+try{profil=JSON.parse(localStorage.getItem('profil'))||{}}catch(e){}
+function tegn(){
+  if(valgt!=='Alle'&&!GUIDE[valgt]&&!fangster.some(f=>f.art===valgt))valgt='Alle';
+  lag.clearLayers();
+  $('#filter').innerHTML=['Alle',...new Set([...Object.keys(GUIDE),...fangster.map(f=>f.art)])].map(a=>`<button class="${a===valgt?'on':''}" data-a="${esc(a)}">${esc(a)}</button>`).join('');
+  $('#arter2').innerHTML=Object.entries(INFO).map(([a,[sted,tips]])=>{
+    const mine=fangster.filter(f=>f.art.toLowerCase()===a.toLowerCase());
+    const beste=[...mine].sort((x,y)=>(+y.vekt||0)-(+x.vekt||0)||(+y.lengde||0)-(+x.lengde||0))[0];
+    const mål=beste?[beste.vekt&&esc(beste.vekt)+' kg',beste.lengde&&esc(beste.lengde)+' cm'].filter(Boolean).join(', ')||'ikke målt':'';
+    return `<article class="art"><figure data-art="${a}">${tegnFisk(a)}</figure><h2>${a}</h2><small>${sted}. ${tips}</small>
+      <div class="beste">${beste?`Din beste: <b>${mål}</b><br><small>${new Date(beste.tid).toLocaleDateString('nb-NO')}, ${mine.length} fanget</small>${bilde(beste)}`:'Din beste: ikke fanget ennå'}</div></article>`}).join('')+'<p class="mute">Sjekk alltid gjeldende minstemål og fredningstider hos Fiskeridirektoratet eller lokalt fiskelag.</p>';
+  tegnSteder(valgt);
+  fangster.filter(f=>valgt==='Alle'||f.art===valgt).forEach(f=>L.marker([f.lat,f.lng],{icon:ikon}).bindPopup(`<b>${esc(f.art)}</b><br>${f.vekt?esc(f.vekt)+' kg':''}${bilde(f)}`).addTo(lag));
+  $('#logg').innerHTML=(fangster.length?fangster.map((f,i)=>`<div class="fangst"><div><b>${esc(f.art)}</b><br><small>${new Date(f.tid).toLocaleString('nb-NO')}<br>${f.vekt?esc(f.vekt)+' kg ':''}${f.lengde?esc(f.lengde)+' cm':''}<br>${esc(f.notat)}</small>${bilde(f)}</div><div><button data-legg="${i}">Legg ut</button> <button data-send="${i}">Send</button> <button data-vis="${i}">Vis</button> <button data-slett="${i}">Slett</button></div></div>`).join(''):'<p class="mute">Ingen fangster ennå. Flytt kartet til fiskeplassen og trykk «Logg fangst her».</p>')
+    +'<div class="rad"><button id="eksport">Last ned kopi</button><label class="knapp" style="margin:0">Hent kopi<input type="file" id="import" accept=".json" hidden></label></div>';
+  const kg=fangster.reduce((s,f)=>s+(+f.vekt||0),0);
+  const storst=fangster.reduce((a,f)=>(+f.vekt||0)>(+a?.vekt||0)?f:a,null);
+  const arter={};fangster.forEach(f=>arter[f.art]=(arter[f.art]||0)+1);
+  const harFoto=String(profil.foto||'').startsWith('data:image/');
+  const lengst=Math.max(0,...fangster.map(f=>+f.lengde||0)),antArter=Object.keys(arter).length;
+  const merker=[['🎣','Første fisk',fangster.length>=1],['🔟','Ti fangster',fangster.length>=10],['🐟','Tre arter',antArter>=3],['🏆','Over 5 kg',fangster.some(f=>+f.vekt>=5)],['📏','Over 70 cm',lengst>=70],['📸','Fisk med bilde',fangster.some(f=>f.foto)]];
+  const bilder=fangster.filter(f=>bilde(f)).slice(0,9);
+  $('#stat').innerHTML=`<div class="topp">${harFoto?`<img alt="Profilbilde" src="${esc(profil.foto)}">`:'<span>🎣</span>'}<h2>${esc(profil.navn||'Sett brukernavn')}</h2></div>
+  <div class="innhold">
+    <details><summary>Rediger profil</summary><label>Brukernavn<input id="brukernavn" maxlength="30" value="${esc(profil.navn||'')}"></label><label>Profilbilde<input id="profilfoto" type="file" accept="image/*"></label><button id="lagreprofil">Lagre profil</button></details>
+    <div class="tall"><div><b>${fangster.length}</b>fangster</div><div><b>${antArter}</b>arter</div><div><b>${kg.toLocaleString('nb-NO',{maximumFractionDigits:1})}</b>kg totalt</div><div><b>${storst?esc(storst.vekt):'–'}</b>kg største</div><div><b>${lengst||'–'}</b>cm lengste</div><div><b>${merker.filter(m=>m[2]).length}</b>merker</div></div>
+    <h3>Merker</h3><div class="tall">${merker.map(([ikon,navn,har])=>`<div class="${har?'':'låst'}"><b>${ikon}</b>${navn}<small>${har?'Oppnådd':'Låst'}</small></div>`).join('')}</div>
+    <h3>Mine bilder</h3>${bilder.length?`<div class="galleri">${bilder.map(bilde).join('')}</div>`:'<p>Skann en fisk for å få bilder her.</p>'}
+    <h3>Arter</h3>${Object.entries(arter).sort((a,b)=>b[1]-a[1]).map(([a,n])=>`<div class="fangst"><span>${esc(a)}</span><b>${n}</b></div>`).join('')||'<p>Ingen arter ennå.</p>'}
+  </div>`;
+}
+document.querySelector('nav').onclick=e=>e.target.closest('button')&&vis(e.target.closest('button').dataset.v);
+let punkt;
+$('#ny').onclick=()=>{punkt=map.getCenter();$('#skjema').reset();skannet='';$('#dlg').showModal()};
+$('#avbryt').onclick=()=>$('#dlg').close();
+async function krymp(fil){
+  if(!fil||!fil.size)return '';
+  try{const b=await createImageBitmap(fil),k=Math.min(1,800/Math.max(b.width,b.height)),c=document.createElement('canvas');
+  c.width=b.width*k;c.height=b.height*k;c.getContext('2d').drawImage(b,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.7)}catch(x){alert('Kunne ikke lese bildet. Fangsten lagres uten.');return ''}
+}
+$('#filter').onclick=e=>{if(e.target.dataset.a){valgt=e.target.dataset.a;tegn()}};
+$('#vaer').onclick=async()=>{
+  const p=map.getCenter();
+  try{const c=(await(await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lng}&current=temperature_2m,wind_speed_10m,surface_pressure&wind_speed_unit=ms`)).json()).current;
+  L.popup().setLatLng(p).setContent(`${c.temperature_2m} °C<br>Vind ${c.wind_speed_10m} m/s<br>Lufttrykk ${Math.round(c.surface_pressure)} hPa<br><small>Kilde: Open-Meteo</small>`).openOn(map)}catch(x){alert('Fikk ikke hentet været. Sjekk nettforbindelsen.')}
+};
+$('#skjema').onsubmit=async e=>{
+  const d=Object.fromEntries(new FormData(e.target)),sted=punkt;
+  const fra=skannet;d.art=d.art.trim().replace(/^./,t=>t.toUpperCase());d.foto=await krymp(d.foto)||fra;
+  valgt='Alle';fangster.unshift({...d,lat:sted.lat,lng:sted.lng,tid:Date.now()});lagre();tegn();
+  if(fra)åpnePubliser(fangster[0]);
+};
+$('#meg').onclick=()=>map.locate({setView:true,maxZoom:14,enableHighAccuracy:true});
+map.on('locationerror',()=>alert('Fant ikke posisjonen din. Sjekk at stedstjenester er tillatt.'));
+$('#logg').onclick=e=>{
+  const {vis:v,slett:s,send}=e.target.dataset;
+  if(send!==undefined)åpneDeling(fangster[send]);
+  if(v!==undefined){const f=fangster[v];vis('kart');map.setView([f.lat,f.lng],14)}
+  if(s!==undefined&&confirm('Slette denne fangsten?')){fangster.splice(s,1);lagre();tegn()}
+  if(e.target.id==='eksport'){
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([JSON.stringify(fangster)],{type:'application/json'}));
+    a.download='fangster.json';a.click();
+  }
+};
+$('#logg').onchange=async e=>{
+  if(e.target.id!=='import')return;
+  try{
+    const n=JSON.parse(await e.target.files[0].text());
+    if(!Array.isArray(n)||!n.every(f=>Number.isFinite(f.lat)&&Number.isFinite(f.lng)&&f.art))throw 0;
+    const har=new Set(fangster.map(f=>f.tid));
+    fangster=fangster.concat(n.filter(f=>!har.has(f.tid))).sort((a,b)=>b.tid-a.tid);lagre();tegn();
+  }catch(x){alert('Filen er ikke en gyldig fangstkopi.')}
+};
+tegn();
+
+// Skanner
+let skannet='';
+const vent=ms=>new Promise(r=>setTimeout(r,ms));
+$('#skannknapp').onclick=()=>{$('#kamera').value='';$('#kamera').click()};
+$('#kamera').onchange=async e=>{
+  const data=await krymp(e.target.files[0]);if(!data)return;
+  punkt=map.getCenter();
+  navigator.geolocation?.getCurrentPosition(p=>punkt={lat:p.coords.latitude,lng:p.coords.longitude},()=>{},{timeout:4000});
+  const d=$('#skann');
+  $('#skannbilde').src=data;$('#strek').hidden=false;$('#gratulerer').hidden=true;d.showModal();
+  await vent(1800);if(!d.open)return;
+  $('#strek').hidden=true;$('#gratulerer').hidden=false;
+  fyrverkeri(3000);await vent(3000);if(!d.open)return;
+  d.close();$('#skjema').reset();skannet=data;$('#dlg').showModal();
+};
+function fyrverkeri(varighet){
+  if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+  const c=$('#rakett'),g=c.getContext('2d'),W=c.width=c.clientWidth,H=c.height=c.clientHeight,start=performance.now();
+  let gnister=[],neste=0,før=start;
+  (function steg(nå){
+    const dt=Math.max(0,Math.min(.05,(nå-før)/1000));før=nå;
+    if(nå-start>=varighet){g.clearRect(0,0,W,H);return}
+    if(nå-start>=neste){
+      neste+=280;
+      const x=W*(.15+Math.random()*.7),y=H*(.1+Math.random()*.45),h=Math.random()*360;
+      for(let i=0;i<70;i++){const a=Math.random()*7,v=40+Math.random()*170;gnister.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,liv:1.2,h})}
+    }
+    g.clearRect(0,0,W,H);
+    gnister=gnister.filter(p=>(p.liv-=dt)>0);
+    gnister.forEach(p=>{p.vy+=90*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;g.strokeStyle=`hsla(${p.h},100%,65%,${Math.min(1,p.liv)})`;g.lineWidth=2.5;g.beginPath();g.moveTo(p.x,p.y);g.lineTo(p.x-p.vx*.05,p.y-p.vy*.05);g.stroke()});
+    requestAnimationFrame(steg);
+  })(start);
+}
+
+// Deling
+let venner=[],delt;
+try{venner=JSON.parse(localStorage.getItem('venner'))||[]}catch(e){}
+const lagreVenner=()=>{try{localStorage.setItem('venner',JSON.stringify(venner))}catch(e){alert('Kunne ikke lagre venner på denne enheten.')}};
+const melding=f=>`Se fangsten min: ${f.art}${f.vekt?', '+f.vekt+' kg':''}${f.lengde?', '+f.lengde+' cm':''}!`;
+function bildefil(f){
+  if(!String(f.foto||'').startsWith('data:image/'))return null;
+  const b=atob(f.foto.split(',')[1]);
+  return new File([Uint8Array.from(b,t=>t.charCodeAt(0))],'fangst.jpg',{type:'image/jpeg'});
+}
+function visVenner(){
+  $('#venner').innerHTML=venner.map((v,i)=>`<div class="venn"><span>${esc(v.navn)}</span><a class="knapp" href="sms:${esc(v.tlf.replace(/[^+\d]/g,''))}?&body=${encodeURIComponent(melding(delt))}">Send SMS</a><button data-fjern="${i}" aria-label="Fjern venn">✕</button></div>`).join('')||'<p>Ingen venner lagt til ennå.</p>';
+}
+function åpneDeling(f){delt=f;visVenner();$('#del').showModal()}
+$('#delbilde').onclick=async()=>{
+  const fil=bildefil(delt),data={text:melding(delt)};
+  if(fil&&navigator.canShare?.({files:[fil]}))data.files=[fil];
+  if(!navigator.share)return alert('Denne nettleseren kan ikke dele. Bruk Send SMS.');
+  try{await navigator.share(data)}catch(x){if(x.name!=='AbortError')alert('Delingen mislyktes. Bruk Send SMS.')}
+};
+$('#nyvenn').onsubmit=e=>{e.preventDefault();venner.push(Object.fromEntries(new FormData(e.target)));lagreVenner();e.target.reset();visVenner()};
+$('#venner').onclick=e=>{const i=e.target.dataset.fjern;if(i!==undefined){venner.splice(i,1);lagreVenner();visVenner()}};
+$('#lukkdel').onclick=()=>$('#del').close();
+
+
+// Min side
+$('#stat').onclick=async e=>{
+  if(e.target.id!=='lagreprofil')return;
+  const fil=$('#profilfoto').files[0],navn=$('#brukernavn').value.trim();
+  const foto=fil?await krymp(fil):'';
+  profil={navn,foto:foto||profil.foto};
+  try{localStorage.setItem('profil',JSON.stringify(profil))}catch(x){alert('Kunne ikke lagre profilen på denne enheten.')}
+  tegn();
+};
+
+// Fisk som hopper fra menyknappen
+document.querySelector('nav').addEventListener('click',e=>{
+  const k=e.target.closest('button');
+  if(!k||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+  const r=k.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+8,retning=x<innerWidth/2?1:-1;
+  const sprut=sx=>{for(let i=0;i<10;i++){const d=document.createElement('div');d.className='drape';document.body.append(d);
+    const dx=(Math.random()-.5)*60,dy=-10-Math.random()*35;
+    d.animate([{transform:'none',opacity:1},{transform:`translate(${dx*.6}px,${dy}px)`,opacity:1},{transform:`translate(${dx}px,8px)`,opacity:0}],{duration:500}).onfinish=()=>d.remove();
+    d.style.left=sx+'px';d.style.top=y+'px'}};
+  const f=document.createElement('div');f.className='hoppfisk';
+  f.innerHTML='<svg viewBox="0 0 54 32" width="54" height="32"><path d="M2 5l13 8C22 5 31 4 37 6c8 2 13 6 15 10-3 5-8 9-16 10-8 1-15-2-21-8L2 27l5-11z" fill="#5f9e98" stroke="#eafffb" stroke-width="1.5"/><path d="M18 19c9 6 22 6 30-2" fill="none" stroke="#eafffb" stroke-width="3"/><circle cx="43" cy="13" r="2.5" fill="#06161f"/></svg>';
+  document.body.append(f);
+  const bilder=Array.from({length:21},(_,i)=>{const u=i/20,px=x+retning*(u-.5)*90-27,py=y-4*130*u*(1-u)-16,vinkel=Math.atan2(-4*130*(1-2*u),90)*180/Math.PI;
+    return {transform:`translate(${px}px,${py}px) scaleX(${retning}) rotate(${vinkel}deg)`}});
+  sprut(x-retning*45);
+  f.animate(bilder,{duration:900}).onfinish=()=>{f.remove();sprut(x+retning*45)};
+});
+</script>
+</script>
+<script>
+var innlegg=[];
+try{innlegg=JSON.parse(localStorage.getItem('innlegg'))||[]}catch(e){}
+const lagreInnlegg=()=>{try{localStorage.setItem('innlegg',JSON.stringify(innlegg))}catch(e){alert('Kunne ikke lagre innlegget på denne enheten.')}};
+const EKSEMPLER=[['Eksempel: Kari, Lofoten','Torsk, 7,2 kg','Kald morgen, men for en belønning!'],['Eksempel: Jonas, Mjøsa','Gjedde, 4,1 kg','Tok wobbleren rett ved sivkanten.']];
+let pubfangst,storytid;
+const fangstFor=p=>fangster.find(f=>f.tid===p.fid);
+const info=f=>`${esc(f.art)}${f.vekt?', '+esc(f.vekt)+' kg':''}`;
+function åpnePubliser(f){pubfangst=f;$('#pubskjema').reset();$('#publiser').showModal()}
+const hent=n=>{try{return JSON.parse(localStorage.getItem(n))||{}}catch(e){return {}}};
+const liker=hent('liker'),kommentarer=hent('kommentarer');
+const husk=()=>{try{localStorage.setItem('liker',JSON.stringify(liker));localStorage.setItem('kommentarer',JSON.stringify(kommentarer))}catch(e){}};
+function kort(id,navn,fisk,tekst,img,eget){
+  const k=kommentarer[id]||[];
+  return `<article class="innlegg" data-id="${id}"><div class="scene">${img||'<span class="stor">🐟</span>'}
+    <div class="side"><button data-lik="${id}" class="${liker[id]?'likt':''}" aria-pressed="${!!liker[id]}" aria-label="Napp (lik)">🎣<small>${liker[id]?1:0}</small></button><button data-snakk="${id}" aria-label="Kommentarer">💬<small>${k.length}</small></button><button data-delmed="${id}" aria-label="Del">↗</button></div>
+    <div class="under"><b>${navn}</b><br><span class="brikke">${fisk}</span><br>${esc(tekst)}</div></div>
+    <form class="snakk" hidden>${k.map(t=>`<p><b>Du:</b> ${esc(t)}</p>`).join('')}<input name="t" maxlength="200" placeholder="Skriv en kommentar" required><button>Send</button></form>${eget?`<button data-fjern="${id}">Slett innlegg</button>`:''}</article>`;
+}
+function visMedia(){
+  const mine=innlegg.filter(fangstFor);
+  const hist=mine.filter(p=>p.story&&Date.now()-p.tid<864e5);
+  $('#media').innerHTML='<div class="historier"><button class="historie" data-ny aria-label="Ny story">＋</button>'+hist.map(p=>`<button class="historie" data-story="${p.id}" aria-label="Se story">${bilde(fangstFor(p))||'🐟'}</button>`).join('')+'</div>'
+    +mine.filter(p=>p.post).map(p=>{const f=fangstFor(p);return kort(p.id,esc(profil.navn||'Du'),info(f),p.tekst,bilde(f),true)}).join('')
+    +EKSEMPLER.map(([navn,fisk,tekst],n)=>kort('e'+n,navn,fisk,tekst,'',false)).join('');
+}
+function lik(id){liker[id]=!liker[id];husk();const b=$(`[data-lik="${id}"]`);b.className=liker[id]?'likt':'';b.setAttribute('aria-pressed',liker[id]);b.querySelector('small').textContent=liker[id]?1:0}
+$('#media').addEventListener('dblclick',e=>{const a=e.target.closest('.scene');if(!a||e.target.closest('button'))return;const id=a.parentNode.dataset.id;if(!liker[id])lik(id)});
+$('#media').addEventListener('submit',e=>{e.preventDefault();const id=e.target.parentNode.dataset.id;(kommentarer[id]||=[]).push(new FormData(e.target).get('t'));husk();visMedia();$(`[data-id="${id}"] .snakk`).hidden=false});
+$('#pubskjema').onsubmit=e=>{
+  const d=new FormData(e.target),post=d.has('post'),story=d.has('story');
+  if(!post&&!story)return;
+  innlegg.unshift({id:Date.now(),tid:Date.now(),fid:pubfangst.tid,tekst:d.get('tekst'),post,story});lagreInnlegg();visMedia();vis('media');
+};
+$('#ikkeut').onclick=()=>$('#publiser').close();
+$('#media').onclick=e=>{
+  const k=e.target.closest('button');if(!k)return;
+  if(k.dataset.lik)lik(k.dataset.lik);
+  if(k.dataset.snakk){const f=k.closest('article').querySelector('.snakk');f.hidden=!f.hidden}
+  if(k.dataset.delmed){const t=k.closest('article').querySelector('.under').innerText;navigator.share?navigator.share({text:t}).catch(()=>{}):alert('Denne nettleseren kan ikke dele.')}
+  if('ny' in k.dataset)vis('skannside');
+  if(k.dataset.fjern){innlegg=innlegg.filter(p=>p.id!=k.dataset.fjern);lagreInnlegg();visMedia()}
+  if(k.dataset.story){
+    const p=innlegg.find(p=>p.id==k.dataset.story),f=fangstFor(p);
+    $('#storyinnhold').innerHTML=`${bilde(f)}<h2>${info(f)}</h2><p>${esc(p.tekst)}</p>`;
+    $('#story').showModal();
+    $('#framdrift').animate([{transform:'scaleX(0)'},{transform:'scaleX(1)'}],5000);
+    clearTimeout(storytid);storytid=setTimeout(()=>$('#story').close(),5000);
+  }
+};
+$('#story').addEventListener('close',()=>clearTimeout(storytid));
+$('#lukkstory').onclick=()=>$('#story').close();
+$('#logg').addEventListener('click',e=>{const i=e.target.dataset.legg;if(i!==undefined)åpnePubliser(fangster[i])});
+const tegnFør=tegn;tegn=()=>{tegnFør();visMedia()};
+visMedia();
+</script>
+<script>
+(()=>{
+const STEG=[
+ ['kart','Velkommen til Fiskekart','Her får du en rask omvisning. Trykk «Neste» for å se hva du kan gjøre.'],
+ ['kart','Kartet','Flytt og zoom for å finne fiskeplassen. Velg vanlig kart, satellitt eller sjøkart øverst til høyre. «Finn meg» viser hvor du er.'],
+ ['kart','Dybde og vær','Zoom inn og sett siktet over sjøen for å se omtrentlig dybde. «Vær her» viser temperatur, vind og lufttrykk. Dybden må ikke brukes til navigasjon.'],
+ ['kart','Logg fangst','«Logg fangst her» lagrer fisken der siktet står, med art, vekt, lengde, bilde og notater.'],
+ ['skannside','Skann','Ta bilde av fisken og få fyrverkeri. Art, vekt og lengde fyller du inn selv etterpå.'],
+ ['arter2','Arter','Les om artene og se «Din beste» for hver av dem.'],
+ ['media','Media','Se dine innlegg og story, gi napp, kommenter og del. Innleggene lagres foreløpig bare på denne enheten.'],
+ ['logg','Logg','Alle fangstene dine. Legg ut, send til venner, vis på kartet, slett eller ta sikkerhetskopi.'],
+ ['stat','Min side','Velg brukernavn og profilbilde, og se statistikk, merker og bilder.']];
+const d=$('#omvisning');let n=0;
+function visSteg(){
+  const [side,tittel,tekst]=STEG[n];vis(side);
+  $('#omsteg').textContent=`${n+1} av ${STEG.length}`;$('#omtittel').textContent=tittel;$('#omtekst').textContent=tekst;
+  $('#omforrige').hidden=n===0;$('#omneste').textContent=n===STEG.length-1?'Start å fiske':'Neste';
+}
+const start=()=>{n=0;visSteg();d.showModal()};
+$('#omneste').onclick=()=>{if(n<STEG.length-1){n++;visSteg()}else d.close()};
+$('#omforrige').onclick=()=>{n--;visSteg()};
+$('#omhopp').onclick=()=>d.close();
+$('#hjelp').onclick=start;
+d.addEventListener('close',()=>{vis('kart');try{localStorage.setItem('omvist','1')}catch(e){}});
+let sett=false;try{sett=!!localStorage.getItem('omvist')}catch(e){}
+if(!sett)start();
+})();
+</script>
+</body>
+</html>
